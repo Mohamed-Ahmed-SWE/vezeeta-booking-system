@@ -1,0 +1,30 @@
+services:
+  db:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ./Vezeeta-main
+    env_file: ./Vezeeta-main/.env
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://db:27017
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./vezeeta-frontend
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
