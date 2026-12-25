@@ -6,6 +6,12 @@ This is a student project inspired by Vezeeta. It is not connected to the real c
 
 ![Doctors page](docs/screenshots/doctors.png)
 
+## Demo video
+
+<!-- PUT THE VIDEO LINK HERE -->
+
+[Download the demo video](docs/vezeeta-demo.mp4) (85 seconds, with voice and captions)
+
 ## Features
 
 **Patients**
