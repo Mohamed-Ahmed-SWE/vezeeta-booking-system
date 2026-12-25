@@ -1,23 +1,16 @@
+from datetime import datetime
 from typing import Annotated
-from beanie import Document, Indexed
 
-from datetime import datetime, timedelta
-from config import JWT_TOKEN_EXPIRY
 import pymongo
+from beanie import Document, Indexed
 
 
 class BlacklistToken(Document):
     token: Annotated[str, Indexed(unique=True)]
     expiry: datetime
 
-    model_config = {
-        "collection": "blacklist",
-        "indexes": lambda: [
-            pymongo.IndexModel(
-                [("expiry", pymongo.ASCENDING)],
-                expireAfterSeconds=int(
-                    timedelta(hours=JWT_TOKEN_EXPIRY).total_seconds()
-                ),
-            ),
-        ],
-    }
+    class Settings:
+        # MongoDB deletes each entry once the token itself has expired.
+        indexes = [
+            pymongo.IndexModel([("expiry", pymongo.ASCENDING)], expireAfterSeconds=0)
+        ]

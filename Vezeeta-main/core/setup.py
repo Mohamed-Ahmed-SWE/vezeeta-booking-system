@@ -1,38 +1,41 @@
 from beanie import init_beanie
-from models.role_request import RoleRequest
-from models.review import Review
-from models.user import UserModel
-from models.blacklist_token import BlacklistToken
-from models.appointment import AppointmentModel
 from motor.motor_asyncio import AsyncIOMotorClient
-from config import MONGO_CONNECTION_STRING
+
+from config import (
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    MONGO_CONNECTION_STRING,
+    MONGO_DATABASE,
+)
+from core.security import get_password_hash
+from models.appointment import AppointmentModel
+from models.blacklist_token import BlacklistToken
+from models.review import Review
+from models.role_request import RoleRequest
+from models.user import UserModel
 
 
-async def create_admin_user():
-    admin_user = await UserModel.find_one(UserModel.email == "admin")
-    if admin_user:
+async def create_admin_user() -> None:
+    """Create the first admin when ADMIN_EMAIL and ADMIN_PASSWORD are set."""
+    if not (ADMIN_EMAIL and ADMIN_PASSWORD):
         return
-
-    admin_user = UserModel(
-        first_name="admin",
-        last_name="admin",
-        email="admin",
+    if await UserModel.find_one(UserModel.email == ADMIN_EMAIL):
+        return
+    await UserModel(
+        first_name="Admin",
+        last_name="User",
+        email=ADMIN_EMAIL,
         role="admin",
         gender="male",
-        image_url=None,
-        hashed_password="$2b$12$BW3BYqtTPdWy/V6j4hMTYOJgZomIuqO3LQtJDp0YWZwITKY/8trl2",
-        phone_number="01554339161",
-        medical_history="",
-        doctor_information=None,
-    )
-
-    await UserModel.save(admin_user)
+        hashed_password=get_password_hash(ADMIN_PASSWORD),
+        phone_number="01000000000",
+    ).insert()
 
 
-async def start_beanie():
+async def start_beanie() -> AsyncIOMotorClient:
     client = AsyncIOMotorClient(MONGO_CONNECTION_STRING)
     await init_beanie(
-        database=client.vezeeta,
+        database=client[MONGO_DATABASE],
         document_models=[
             UserModel,
             BlacklistToken,
@@ -41,3 +44,4 @@ async def start_beanie():
             RoleRequest,
         ],
     )
+    return client

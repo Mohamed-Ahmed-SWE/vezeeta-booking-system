@@ -1,13 +1,11 @@
-from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
 from beanie import PydanticObjectId as ObjectId
 
 
 class AppointmentSchema(BaseModel):
     doctor_id: ObjectId
-    date: str
-    status: Optional[str] = "pending"
+    date: str = Field(..., min_length=1, max_length=100)
 
 
 class AppointmentResponseSchema(BaseModel):
@@ -28,4 +26,4 @@ class PatientAppointmentResponseSchema(BaseModel):
 
 
 class AppointmentPatchSchema(BaseModel):
-    status: Optional[str]
+    status: Literal["pending", "accepted"]
