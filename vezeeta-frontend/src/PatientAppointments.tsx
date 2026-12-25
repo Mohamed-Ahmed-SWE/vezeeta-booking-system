@@ -1,115 +1,69 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-
-interface Appointment {
-  id: number;
-  doctor_name: string;
-  date: string;
-  time: string;
-  status: string;
-  patient_id: number;
-}
+import React from "react";
+import { Link } from "react-router-dom";
+import { api, errorMessage } from "./api";
+import { Loading, Notice } from "./PageState";
+import { Appointment } from "./types";
+import { useLoad } from "./useLoad";
 
 const PatientAppointments: React.FC = () => {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const navigate = useNavigate();
-  const userToken = localStorage.getItem("token");
+  const { data, setData, error, setError } = useLoad<Appointment[]>(
+    "/appointment/by-patient"
+  );
 
-  useEffect(() => {
-    const fetchAppointments = async () => {
-      if (!userToken) {
-        navigate("/login");
-        return;
-      }
-
-      try {
-        const userResponse = await fetch("http://127.0.0.1:8000/user/", {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${userToken}`,
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!userResponse.ok) {
-          throw new Error("Failed to fetch user data.");
-        }
-
-        const userData = await userResponse.json();
-        const patientId = userData.id;
-
-        const appointmentsResponse = await fetch(
-          "http://127.0.0.1:8000/appointment/by-patient",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${userToken}`,
-              "Content-Type": "application/json",
-            },
-          }
-        );
-
-        if (!appointmentsResponse.ok) {
-          throw new Error("Failed to fetch appointments.");
-        }
-
-        const allAppointments = await appointmentsResponse.json();
-
-        const filteredAppointments = allAppointments.filter(
-          (appointment: Appointment) => appointment.patient_id === patientId
-        );
-
-        setAppointments(filteredAppointments);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAppointments();
-  }, [navigate, userToken]);
-
-  if (loading) {
-    return <div>Loading appointments...</div>;
-  }
-
-  if (error) {
-    return <div>Error: {error}</div>;
-  }
+  const cancel = async (id: string) => {
+    if (!window.confirm("Cancel this appointment?")) return;
+    try {
+      await api(`/appointment/${id}`, "DELETE");
+      setData((items) => items!.filter((item) => item.id !== id));
+    } catch (reason) {
+      setError(errorMessage(reason));
+    }
+  };
 
   return (
-    <div className="container my-5">
-      <h2 className="mb-4">My Appointments</h2>
-      {appointments.length === 0 ? (
-        <p>No appointments found.</p>
-      ) : (
-        <table className="table table-bordered">
-          <thead className="thead-light">
-            <tr>
-              <th>#</th>
-              <th>Doctor Name</th>
-              <th>Date</th>
-              {/* <th>Time</th> */}
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {appointments.map((appointment, index) => (
-              <tr key={appointment.id}>
-                <td>{index + 1}</td>
-                <td>{appointment.doctor_name}</td>
-                <td>{appointment.date}</td>
-                {/* <td>{appointment.time}</td> */}
-                <td>{appointment.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section className="page">
+      <h1>My appointments</h1>
+      <Notice kind="error" text={error} />
+      {!data && !error && <Loading />}
+      {data?.length === 0 && (
+        <div className="page-state">
+          <p>You have no appointments yet.</p>
+          <Link to="/doctors" className="button">
+            Browse doctors
+          </Link>
+        </div>
       )}
-    </div>
+      {data && data.length > 0 && (
+        <div className="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Doctor</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.doctor_name}</td>
+                  <td>{item.date}</td>
+                  <td>
+                    <span className={`status ${item.status}`}>{item.status}</span>
+                  </td>
+                  <td>
+                    <button type="button" className="button small danger" onClick={() => cancel(item.id)}>
+                      Cancel
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 };
 

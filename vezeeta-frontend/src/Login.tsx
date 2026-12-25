@@ -1,72 +1,56 @@
-import React, { useState } from 'react';
-import './login&register.css';
-import { useNavigate,Link } from 'react-router-dom';
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, errorMessage } from "./api";
+import { Notice } from "./PageState";
+import { User } from "./types";
+import { useAuth } from "./useAuth";
 
 const Login: React.FC = () => {
-  const [error, setError] = useState<string>('');
-  const [success, setSuccess] = useState<string>('');
-  const navigate = useNavigate(); 
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
 
-  const validateForm = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const emailInput = document.getElementById('email') as HTMLInputElement;
-    const passwordInput = document.getElementById('password') as HTMLInputElement;
-
-    const email = emailInput.value;
-    const password = passwordInput.value;
-
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch('http://127.0.0.1:8000/user/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        localStorage.setItem('token', data.token);
-        setSuccess('Login successful!');
-        setError('');
-        console.log('User data:', data);
-
-
-        navigate('/');
-        window.location.reload();
-      } else {
-        const errorData = await response.json();
-        setError(errorData.detail || 'Login failed. Please check your credentials.');
-        setSuccess('');
-      }
-    } catch (err) {
-      setError('An error occurred. Please try again later.');
-      setSuccess('');
-      console.error('Error:', err);
+      signIn(await api<User>("/user/login", "POST", form));
+      navigate("/");
+    } catch (reason) {
+      setError(errorMessage(reason));
+      setBusy(false);
     }
   };
 
   return (
-    <div>
-      <header className="Welcome">
-        <h1>Login request in Vezeeta</h1>
-        <p>Please fill in the following information so that you can add your own account.</p>
-      </header>
-      <section className="form-section">
-        <form onSubmit={validateForm}>
-          <label htmlFor="email">Email:</label>
-          <input type="email" id="email" name="email" placeholder="Enter your Email" required />
-
-          <label htmlFor="password">Password:</label>
-          <input type="password" id="password" name="password" placeholder="Enter your Password" required />
-
-          {error && <div id="error">{error}</div>}
-          {success && <div id="success">{success}</div>}
-          <button type="submit">Login</button>
-          <Link to="/register" className="p-3">Register?</Link>
-        </form>
-      </section>
-    </div>
+    <section className="page narrow">
+      <form className="panel form" onSubmit={handleSubmit}>
+        <h1>Log in</h1>
+        <label>
+          Email
+          <input type="email" name="email" autoComplete="email" required />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        <Notice kind="error" text={error} />
+        <button type="submit" className="button" disabled={busy}>
+          {busy ? "Logging in..." : "Log in"}
+        </button>
+        <p>
+          No account yet? <Link to="/register">Sign up</Link>
+        </p>
+      </form>
+    </section>
   );
 };
 

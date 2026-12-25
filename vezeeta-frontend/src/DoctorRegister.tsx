@@ -1,143 +1,88 @@
 import React, { useState } from "react";
-import "./login&register.css";
-import { useNavigate } from "react-router-dom";
+import { api, errorMessage } from "./api";
+import { LOCATIONS, SPECIALTIES } from "./constants";
+import { Notice } from "./PageState";
 
-const DoctorRegistration: React.FC = () => {
-  const navigate = useNavigate();
+const DoctorRegister: React.FC = () => {
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
 
-  const [formData, setFormData] = useState({
-    specialty: "",
-    location: "",
-    waiting_time: 0,
-    experience: 0,
-    price: 0.0,
-    rating: 0.0,
-  });
-
-  const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
-    const { id, value } = e.target;
-    setFormData((prevState) => ({
-      ...prevState,
-      [id]: value,
-    }));
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const { request_message, ...doctor_data } = Object.fromEntries(
+      new FormData(event.currentTarget)
+    );
+    setError("");
+    try {
+      await api("/request", "POST", { request_message, doctor_data });
+      setSent(true);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const token = localStorage.getItem("token");
-    const requestMessage = {
-      doctor_data: formData,
-      request_message: "becoming a higher man",
-    };
-    fetch("http://127.0.0.1:8000/request", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(requestMessage),
-    })
-      .then((res) => res.json())
-      .then((data) => console.log(data))
-      .catch((err) => console.error(err))
-      .finally(() => navigate("/"));
-    console.log("Form Submitted", formData);
-  };
+  if (sent) {
+    return (
+      <section className="page narrow">
+        <Notice
+          kind="success"
+          text="Your request was sent. An admin will review it."
+        />
+      </section>
+    );
+  }
 
   return (
-    <div className="container12">
-      <h2>Doctor Registration</h2>
-      <form onSubmit={handleSubmit}>
-        <div className="form-group">
-          <label htmlFor="specialty">Specialty</label>
-          <select
-            id="specialty"
-            value={formData.specialty}
-            onChange={handleInputChange}
-          >
-            <option value="">Select your specialty</option>
-            <option>Cardiology</option>
-            <option>Dermatology</option>
-            <option>Neurology</option>
-            <option>Pediatrics</option>
-            <option>Orthopedics</option>
-            <option>Ophthalmology</option>
-            <option>Psychiatry</option>
-            <option>Gynecology</option>
-            <option>General Surgery</option>
-            <option>Internal Medicine</option>
+    <section className="page narrow">
+      <form className="panel form" onSubmit={handleSubmit}>
+        <h1>Join as a doctor</h1>
+        <label>
+          Specialty
+          <select name="specialty" defaultValue="" required>
+            <option value="" disabled>
+              Select
+            </option>
+            {SPECIALTIES.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
           </select>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="location">Location</label>
-          <select
-            id="location"
-            value={formData.location}
-            onChange={handleInputChange}
-          >
-            <option value="">Select clinic location</option>
-            <option>Nasr City</option>
-            <option>Heliopolis</option>
-            <option>Maadi</option>
-            <option>Dokki</option>
-            <option>Mohandessin</option>
-            <option>New Cairo</option>
-            <option>Garden City</option>
-            <option>Zamalek</option>
-            <option>Shubra</option>
-            <option>6th of October</option>
-            <option>El Rehab</option>
-            <option>El Marg</option>
-            <option>Katameya</option>
-            <option>Badr City</option>
+        </label>
+        <label>
+          Clinic area
+          <select name="location" defaultValue="" required>
+            <option value="" disabled>
+              Select
+            </option>
+            {LOCATIONS.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
           </select>
+        </label>
+        <div className="two-columns">
+          <label>
+            Experience (years)
+            <input type="number" name="experience" min="0" max="80" required />
+          </label>
+          <label>
+            Waiting time (minutes)
+            <input type="number" name="waiting_time" min="0" required />
+          </label>
         </div>
-
-        <div className="form-group">
-          <label htmlFor="waiting_time">Waiting Time (Minutes)</label>
-          <input
-            type="number"
-            id="waiting_time"
-            placeholder="Enter average waiting time"
-            value={formData.waiting_time}
-            onChange={handleInputChange}
-            min="0"
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="experience">Experience (Years)</label>
-          <input
-            type="number"
-            id="experience"
-            placeholder="Enter years of experience"
-            value={formData.experience}
-            onChange={handleInputChange}
-            min="0"
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="price">Price ($)</label>
-          <input
-            type="number"
-            id="price"
-            placeholder="Enter consultation price"
-            value={formData.price}
-            onChange={handleInputChange}
-            min="0"
-          />
-        </div>
-        <button type="submit" className="submit-button">
-          Submit
+        <label>
+          Visit price (EGP)
+          <input type="number" name="price" min="0" required />
+        </label>
+        <label>
+          Message to the admin
+          <textarea name="request_message" rows={3} required />
+        </label>
+        <Notice kind="error" text={error} />
+        <button type="submit" className="button">
+          Send request
         </button>
       </form>
-    </div>
+    </section>
   );
 };
 
-export default DoctorRegistration;
+export default DoctorRegister;

@@ -1,37 +1,21 @@
 import React from "react";
-import "./AboutUs.css";
 
-const AboutUs: React.FC = () => {
-  return (
-    <div className="container1">
-      <div className="image-section1">
-        <img src="/images\About-Image-1.jpg" alt="Clinic" />
-      </div>
-      <div className="text-section1">
-        <h2>
-          About <span>Us</span>
-        </h2>
-        <p>
-          Vezeeta is the leading e-health platform for doctor booking and clinic
-          management software in the Middle East and North Africa. We are
-          leading the transformation of doctor, clinic, and hospital bookings
-          electronically and automatically, making quality healthcare
-          accessible in the Arab region.
-          <br />
-          With the help of over 200,000 verified and reviewed reviews, patients
-          can search, compare and book with the best doctors instantly. Doctors
-          can also provide a seamless and hassle-free healthcare experience
-          with Vezeeta’s clinic management software.
-        </p>
-        <p>
-          Vezeeta currently operates in Egypt, Saudi Arabia, Levant, UAE,
-          Kenya, and Nigeria. We aspire to master all aspects of the healthcare
-          industry and continue to launch products that make a positive
-          difference in people’s lives.
-        </p>
-      </div>
+const About: React.FC = () => (
+  <section className="page split">
+    <img src="/images/About-Image-1.jpg" alt="Doctor in a clinic" />
+    <div>
+      <h1>About this project</h1>
+      <p>
+        This is a student project that rebuilds the main idea of a medical
+        booking service: patients find doctors and book visits, doctors manage
+        their appointments, and an admin approves new doctors.
+      </p>
+      <p>
+        It is inspired by Vezeeta and is not connected to the real company. The
+        doctors, prices and reviews are sample data.
+      </p>
     </div>
-  );
-};
+  </section>
+);
 
-export default AboutUs;
+export default About;

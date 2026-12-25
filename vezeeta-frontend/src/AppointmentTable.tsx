@@ -1,146 +1,78 @@
-import React, { useState, useEffect } from "react";
-import "./AppointmentTable.css";
-
-interface AppointmentResponseSchema {
-  id: string; 
-  patient_id: string;
-  patient_name: string;
-  doctor_name: string;
-  doctor_id: string;
-  date: string;
-  status: string;
-}
+import React from "react";
+import { api, errorMessage } from "./api";
+import { Empty, Loading, Notice } from "./PageState";
+import { Appointment } from "./types";
+import { useLoad } from "./useLoad";
 
 const AppointmentTable: React.FC = () => {
-  const [appointments, setAppointments] = useState<AppointmentResponseSchema[]>(
-    []
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, setData, error, setError } =
+    useLoad<Appointment[]>("/appointment/");
 
-  useEffect(() => {
-    fetchAppointments();
-  }, []);
-
-  const fetchAppointments = async () => {
-    const token = localStorage.getItem("token");
-
+  const accept = async (id: string) => {
     try {
-      const response = await fetch("http://127.0.0.1:8000/appointment/", {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setAppointments(data);
-      } else {
-        setError("Failed to fetch appointments data. Please try again.");
-      }
-    } catch (error) {
-      setError("An error occurred while fetching the appointment data.");
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAccept = async (id: string) => {
-    try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(`http://127.0.0.1:8000/appointment/${id}`, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ status: "accepted" }),
-      });
-      if (!response.ok) {
-        throw new Error("Failed to accept appointment");
-      }
-      setAppointments(
-        appointments.map((appointment) =>
-          appointment.id === id
-            ? { ...appointment, status: "accepted" }
-            : appointment
+      await api(`/appointment/${id}`, "PUT", { status: "accepted" });
+      setData((items) =>
+        items!.map((item) =>
+          item.id === id ? { ...item, status: "accepted" } : item
         )
       );
-    } catch (err) {
-      setError("Failed to accept appointment. Please try again.");
+    } catch (reason) {
+      setError(errorMessage(reason));
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const token = localStorage.getItem("token");
+  const remove = async (id: string) => {
+    if (!window.confirm("Delete this appointment?")) return;
     try {
-      const response = await fetch(`http://127.0.0.1:8000/appointment/${id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-      if (!response.ok) {
-        throw new Error("Failed to delete appointment");
-      }
-      setAppointments(
-        appointments.filter((appointment) => appointment.id !== id)
-      );
-    } catch (err) {
-      setError("Failed to delete appointment. Please try again.");
+      await api(`/appointment/${id}`, "DELETE");
+      setData((items) => items!.filter((item) => item.id !== id));
+    } catch (reason) {
+      setError(errorMessage(reason));
     }
   };
-
-  if (loading) return <div>Loading...</div>;
-  if (error) return <div className="error">{error}</div>;
-
-  if (!appointments || appointments.length === 0) {
-    return (
-      <div className="no-appointments">No appointments at the moment.</div>
-    );
-  }
 
   return (
-    <div className="tableContainer">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Patient Name</th>
-            <th>Date</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {appointments.map((appointment) => (
-            <tr key={appointment.id}>
-              <td>{appointment.patient_name}</td>
-              <td>{appointment.date}</td>
-              <td>{appointment.status}</td>
-              <td>
-                <button
-                  className="acceptButton"
-                  onClick={() => handleAccept(appointment.id)}
-                  hidden={appointment.status === "accepted"}
-                >
-                  Accept
-                </button>
-                <button
-                  className="deleteButton"
-                  onClick={() => handleDelete(appointment.id)}
-                >
-                  Delete
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <section className="page">
+      <h1>Appointments</h1>
+      <Notice kind="error" text={error} />
+      {!data && !error && <Loading />}
+      {data?.length === 0 && <Empty text="No appointments yet." />}
+      {data && data.length > 0 && (
+        <div className="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.patient_name}</td>
+                  <td>{item.date}</td>
+                  <td>
+                    <span className={`status ${item.status}`}>{item.status}</span>
+                  </td>
+                  <td className="actions">
+                    {item.status === "pending" && (
+                      <button type="button" className="button small" onClick={() => accept(item.id)}>
+                        Accept
+                      </button>
+                    )}
+                    <button type="button" className="button small danger" onClick={() => remove(item.id)}>
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 };
 

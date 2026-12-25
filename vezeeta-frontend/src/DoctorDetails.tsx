@@ -1,273 +1,234 @@
-import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faDollarSign,
+  faBriefcase,
+  faClock,
   faLocationDot,
   faStar,
   faStethoscope,
-  faClock,
-  faBriefcase
 } from "@fortawesome/free-solid-svg-icons";
-import "./DoctorDetails.css";
+import { api, errorMessage } from "./api";
+import Avatar from "./Avatar";
+import { Loading, Notice } from "./PageState";
+import { Doctor } from "./types";
+import { useAuth } from "./useAuth";
+import { useLoad } from "./useLoad";
 
-interface DoctorDetailsData {
-  first_name: string;
-  last_name: string;
-  gender: string;
-  email: string;
-  image_url: string;
-  phone_number: string;
-  medical_history: string;
-  doctor_information: {
-    specialty: string;
-    experience: number;
-    price: number;
-    rating: number;
-    location: string;
-    waiting_time: number;
-  };
-}
+// The same working hours are used for every doctor.
+const DAYS = [
+  {
+    label: "Today",
+    slots: [
+      { startHour: 10, time: "10:00 AM - 12:00 PM" },
+      { startHour: 16, time: "04:00 PM - 06:00 PM" },
+    ],
+  },
+  {
+    label: "Tomorrow",
+    slots: [
+      { startHour: 11, time: "11:00 AM - 01:00 PM" },
+      { startHour: 17, time: "05:00 PM - 07:00 PM" },
+    ],
+  },
+  {
+    label: "Day after tomorrow",
+    slots: [
+      { startHour: 12, time: "12:00 PM - 02:00 PM" },
+      { startHour: 18, time: "06:00 PM - 08:00 PM" },
+    ],
+  },
+];
 
-const getFormattedDate = (offset: number): string => {
-  const today = new Date();
-  today.setDate(today.getDate() + offset);
-  const options: Intl.DateTimeFormatOptions = {
+const formatDate = (daysFromToday: number): string => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromToday);
+  return date.toLocaleDateString("en-US", {
     weekday: "long",
     day: "numeric",
     month: "long",
-  };
-  return today.toLocaleDateString("en-US", options);
+    year: "numeric",
+  });
 };
 
 const DoctorDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const [doctorDetails, setDoctorDetails] = useState<DoctorDetailsData | null>(
-    null
-  );
-  const [days, setDays] = useState<any[]>([]);
-  const [comment, setComment] = useState<string>("");
-  const [rating, setRating] = useState<number>(0);
-  const [isAngry, setIsAngry] = useState<boolean>(false);
+  const { data: doctor, setData, error } = useLoad<Doctor>(`/doctor/${id}`);
+  const { user } = useAuth();
 
-  const handleCommentChange = (
-    event: React.ChangeEvent<HTMLTextAreaElement>
-  ) => {
-    setComment(event.target.value);
-  };
-
-  const handleReviewSubmit = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
-    const token = localStorage.getItem("token");
-    event.preventDefault();
-    try {
-      const response = await fetch("http://127.0.0.1:8000/review/setReview", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          doctor_id: id,
-          rating: rating,
-          comment: comment,
-          angry: isAngry,
-        }),
-      });
-      const data = await response.json();
-      console.log(data);
-      // Reset form
-      setComment("");
-      setRating(0);
-      setIsAngry(false);
-    } catch (error) {
-      console.error("Error submitting review:", error);
-    }
-  };
-  const handleBookAppointment = async (day: any) => {
-    const token = localStorage.getItem("token");
-    if (!day) {
-      alert("Please choose a day for the appointment");
-      return;
-    }
-    try {
-      debugger;
-      const response = await fetch(`http://127.0.0.1:8000/appointment`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          doctor_id: id,
-          date: day.date,
-        }),
-      });
-      const data = await response.json();
-      console.log(data);
-      alert("Appointment booked successfully!");
-    } catch (error) {
-      console.error("Error booking appointment:", error);
-      alert("Error booking appointment, please try again");
-    }
-  };
-  useEffect(() => {
-    console.log(rating);
-    const fetchDoctorDetails = async () => {
-      try {
-        const response = await fetch(`http://127.0.0.1:8000/doctor/${id}`);
-        const data = await response.json();
-        setDoctorDetails(data);
-      } catch (error) {
-        console.error("Error fetching doctor details:", error);
-      }
-    };
-
-    if (id) {
-      fetchDoctorDetails();
-    }
-  }, [id]);
-
-  useEffect(() => {
-    const daysData = [
-      {
-        label: "Today",
-        date: getFormattedDate(0),
-        times: ["10:00 AM - 12:00 PM", "04:00 PM - 06:00 PM"],
-      },
-      {
-        label: "Tomorrow",
-        date: getFormattedDate(1),
-        times: ["11:00 AM - 01:00 PM", "05:00 PM - 07:00 PM"],
-      },
-      {
-        label: "Day After Tomorrow",
-        date: getFormattedDate(2),
-        times: ["12:00 PM - 02:00 PM", "06:00 PM - 08:00 PM"],
-      },
-    ];
-
-    setDays(daysData);
-  }, []);
-
-  if (!doctorDetails) {
-    return <p>Loading...</p>;
+  if (error) {
+    return (
+      <section className="page">
+        <Notice kind="error" text={error} />
+      </section>
+    );
   }
+  if (!doctor) return <Loading />;
 
-  const { first_name, last_name, image_url, doctor_information } =
-    doctorDetails;
-  const {
-    specialty,
-    experience,
-    price,
-    rating: doctorRating,
-    location,
-    waiting_time,
-  } = doctor_information;
+  const info = doctor.doctor_information;
+  const name = `${doctor.first_name} ${doctor.last_name}`;
 
   return (
-    <div className="doctor-details-container">
-      <div className="header1">
-        <h1>Doctor Details</h1>
-      </div>
-      <div className="container1">
-        <div className="doctor-info">
-          <div className="image">
-            <img src={image_url} alt={`${first_name} ${last_name}`} />
-          </div>
-          <div className="details">
-            <h2>{`${first_name} ${last_name}`}</h2>
+    <section className="page details">
+      <div className="panel">
+        <div className="doctor-head">
+          <Avatar name={name} url={doctor.image_url} />
+          <div>
+            <h1>{name}</h1>
             <p>
-              <FontAwesomeIcon icon={faStethoscope} />{" "}
-              <strong>Specialization:</strong> {specialty}
-            </p>
-            <p>
-            <FontAwesomeIcon icon={faBriefcase} /> <strong>Experience:</strong> {experience} years
-            </p>
-            <p>
-              <FontAwesomeIcon icon={faLocationDot} />{" "}
-              <strong>Location:</strong> {location}
-            </p>
-            <p>
-              <FontAwesomeIcon icon={faDollarSign} /> <strong>Price:</strong>{" "}
-              {price} EGP
+              <FontAwesomeIcon icon={faStethoscope} /> {info.specialty}
             </p>
             <p className="rating">
-              <FontAwesomeIcon icon={faStar} /> <strong>Rating:</strong>{" "}
-              {doctorRating.toFixed(1)}
-            </p>
-            <p>
-              <FontAwesomeIcon icon={faClock} /> <strong>Wait Time:</strong>{" "}
-              {waiting_time} minutes
+              <FontAwesomeIcon icon={faStar} />{" "}
+              {info.rating ? info.rating.toFixed(1) : "No reviews yet"}
             </p>
           </div>
         </div>
-
-        <div className="booking-info">
-          <h3>Select an Appointment:</h3>
-          <div className="price-wait">
-            <p>
-              <FontAwesomeIcon icon={faDollarSign} /> Price: {price} EGP
-              <br />
-              <FontAwesomeIcon icon={faClock} /> Wait Time: {waiting_time}{" "}
-              minutes
-            </p>
-          </div>
-
-          <div className="dates" id="dates-container">
-            {days.map((day, index) => (
-              <div key={index} className="date">
-                <h4>{`${day.label} (${day.date})`}</h4>
-                <ul>
-                  {day.times.map((time, idx) => (
-                    <li key={idx}>{time}</li>
-                  ))}
-                </ul>
-                <button
-                  className="btn1"
-                  onClick={() => handleBookAppointment(day)}
-                >
-                  Book Now
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <p>
+          <FontAwesomeIcon icon={faLocationDot} /> {info.location}
+        </p>
+        <p>
+          <FontAwesomeIcon icon={faBriefcase} /> {info.experience} years of
+          experience
+        </p>
+        <p>
+          <FontAwesomeIcon icon={faClock} /> About {info.waiting_time} minutes
+          waiting time
+        </p>
+        <p className="price">{info.price} EGP</p>
       </div>
-      <div className="starContainer">
-        <h3>Add a Review:</h3>
-        <div className="add-review">
-          <form onSubmit={handleReviewSubmit}>
-            <div className="rating">
-              <label>Rating:</label>
-              <div className="star-rating">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <FontAwesomeIcon
-                    key={star}
-                    icon={faStar}
-                    className={star <= rating ? "star active" : "star"}
-                    onClick={() => {
-                      setRating(star);
-                      setIsAngry(star < 3);
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="comment">
-              <label>
-                Comment:
-                <textarea value={comment} onChange={handleCommentChange} />
-              </label>
-            </div>
-            <button type="submit" className="btn1" disabled={rating === 0}>
-              Post Review
-            </button>
-          </form>
+      {user?.role === "patient" ? (
+        <>
+          <Booking doctorId={doctor.id} />
+          <ReviewForm
+            doctorId={doctor.id}
+            onPosted={() =>
+              api<Doctor>(`/doctor/${doctor.id}`)
+                .then(setData)
+                .catch(() => undefined)
+            }
+          />
+        </>
+      ) : (
+        <div className="panel">
+          <h2>Book an appointment</h2>
+          <p>
+            <Link to="/login">Log in</Link> with a patient account to book or
+            leave a review.
+          </p>
         </div>
+      )}
+    </section>
+  );
+};
+
+const Booking: React.FC<{ doctorId: string }> = ({ doctorId }) => {
+  const [notice, setNotice] = useState({ error: "", success: "" });
+  const [busy, setBusy] = useState(false);
+
+  const book = async (date: string) => {
+    setBusy(true);
+    try {
+      await api("/appointment/", "POST", { doctor_id: doctorId, date });
+      setNotice({ error: "", success: `Booked for ${date}.` });
+    } catch (reason) {
+      setNotice({ error: errorMessage(reason), success: "" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <h2>Book an appointment</h2>
+      <Notice kind="success" text={notice.success} />
+      <Notice kind="error" text={notice.error} />
+      <div className="days">
+        {DAYS.map((day, index) => {
+          const date = formatDate(index);
+          const passed = (startHour: number) =>
+            index === 0 && new Date().getHours() >= startHour;
+          return (
+            <div key={day.label}>
+              <h3>{day.label}</h3>
+              <p>{date}</p>
+              {day.slots.map(({ startHour, time }) => (
+                <button
+                  key={time}
+                  type="button"
+                  className="slot"
+                  disabled={busy || passed(startHour)}
+                  onClick={() => book(`${date}, ${time}`)}
+                >
+                  {time}
+                </button>
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
+  );
+};
+
+const ReviewForm: React.FC<{ doctorId: string; onPosted: () => void }> = ({
+  doctorId,
+  onPosted,
+}) => {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [notice, setNotice] = useState({ error: "", success: "" });
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      await api("/review/setReview", "POST", {
+        doctor_id: doctorId,
+        rating,
+        comment,
+        angry: rating < 3,
+      });
+      setNotice({ error: "", success: "Thank you for your review." });
+      setRating(0);
+      setComment("");
+      onPosted();
+    } catch (reason) {
+      setNotice({ error: errorMessage(reason), success: "" });
+    }
+  };
+
+  return (
+    <form className="panel form" onSubmit={handleSubmit}>
+      <h2>Leave a review</h2>
+      <div className="stars" role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <button
+            key={star}
+            type="button"
+            role="radio"
+            aria-checked={star === rating}
+            aria-label={`${star} out of 5`}
+            className={star <= rating ? "active" : ""}
+            onClick={() => setRating(star)}
+          >
+            <FontAwesomeIcon icon={faStar} />
+          </button>
+        ))}
+      </div>
+      <label>
+        Comment (optional)
+        <textarea
+          rows={3}
+          value={comment}
+          onChange={(event) => setComment(event.target.value)}
+        />
+      </label>
+      <Notice kind="success" text={notice.success} />
+      <Notice kind="error" text={notice.error} />
+      <button type="submit" className="button" disabled={rating === 0}>
+        Post review
+      </button>
+    </form>
   );
 };
 

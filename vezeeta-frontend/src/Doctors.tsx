@@ -1,220 +1,164 @@
-import React, { useState, useEffect } from 'react';
-import './Doctors.css';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faDollarSign, faLocationDot, faStethoscope,faBriefcase  } from '@fortawesome/free-solid-svg-icons';
-import { Link } from 'react-router-dom';
+import React, { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faBriefcase,
+  faLocationDot,
+  faStar,
+  faStethoscope,
+} from "@fortawesome/free-solid-svg-icons";
+import Avatar from "./Avatar";
+import { LOCATIONS, SPECIALTIES } from "./constants";
+import { Empty, Loading, Notice } from "./PageState";
+import { Doctor } from "./types";
+import { useLoad } from "./useLoad";
 
-interface Doctor {
-  id: string;
-  name: string;
-  specialization: string;
-  price: number;
-  waitTime: string;
-  rating: number;
-  image: string;
-  location: string;
-  phone: string;
-  experience: number;
-  gender: string;
-}
+const NO_FILTERS = {
+  specialty: "",
+  location: "",
+  gender: "",
+  maxPrice: "",
+  minRating: "",
+  minExperience: "",
+  sort: "rating",
+};
 
-const DoctorList: React.FC = () => {
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [filteredDoctors, setFilteredDoctors] = useState<Doctor[]>([]);
+const SORTERS: Record<string, (a: Doctor, b: Doctor) => number> = {
+  rating: (a, b) => b.doctor_information.rating - a.doctor_information.rating,
+  price: (a, b) => a.doctor_information.price - b.doctor_information.price,
+  experience: (a, b) =>
+    b.doctor_information.experience - a.doctor_information.experience,
+};
 
-  const [genderFilter, setGenderFilter] = useState<string>('');
-  const [minPrice, setMinPrice] = useState<number | string>('');
-  const [maxPrice, setMaxPrice] = useState<number | string>('');
-  const [locationFilter, setLocationFilter] = useState<string>('');
-  const [minRating, setMinRating] = useState<number | string>('');
-  const [minExperience, setMinExperience] = useState<number | string>('');
+const Doctors: React.FC = () => {
+  const [params] = useSearchParams();
+  const { data: doctors, error } = useLoad<Doctor[]>("/doctor/");
+  const [filters, setFilters] = useState({
+    ...NO_FILTERS,
+    specialty: params.get("specialty") ?? "",
+  });
 
-  useEffect(() => {
-    const fetchDoctors = async () => {
-      try {
-        const response = await fetch('http://127.0.0.1:8000/doctor/');
-        const data = await response.json();
-        const formattedDoctors = data.map((doctor: any) => ({
-          id: doctor.id,
-          name: `${doctor.first_name} ${doctor.last_name}`,
-          specialization: doctor.doctor_information.specialty,
-          price: doctor.doctor_information.price,
-          waitTime: `${doctor.doctor_information.waiting_time} min`,
-          rating: doctor.doctor_information.rating,
-          image: doctor.image_url,
-          location: doctor.doctor_information.location,
-          phone: doctor.phone_number,
-          experience: doctor.doctor_information.experience,
-          gender: doctor.gender,
-        }));
-        setDoctors(formattedDoctors);
-        setFilteredDoctors(formattedDoctors);
-      } catch (error) {
-        console.error('Error fetching doctors:', error);
-      }
-    };
+  const handleChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => setFilters({ ...filters, [event.target.name]: event.target.value });
 
-    fetchDoctors();
-  }, []);
-
-  // Handle filter changes
-  const handleGenderFilterChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setGenderFilter(event.target.value);
-  };
-
-  const handleLocationFilterChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setLocationFilter(event.target.value);
-  };
-
-  const handleMinPriceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setMinPrice(event.target.value);
-  };
-
-  const handleMaxPriceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setMaxPrice(event.target.value);
-  };
-
-  const handleMinRatingChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setMinRating(event.target.value);
-  };
-
-  const handleMinExperienceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setMinExperience(event.target.value);
-  };
-
-  const handleSortPrice = () => {
-    const sortedDoctors = [...filteredDoctors].sort((a, b) => a.price - b.price);
-    setFilteredDoctors(sortedDoctors);
-  };
-
-  useEffect(() => {
-    const filtered = doctors.filter(doctor => {
-      const matchesGender = genderFilter === '' || doctor.gender === genderFilter;
-      const matchesPrice =
-        (minPrice === '' || doctor.price >= Number(minPrice)) &&
-        (maxPrice === '' || doctor.price <= Number(maxPrice));
-      const matchesLocation = locationFilter === '' || doctor.location === locationFilter;
-      const matchesRating = minRating === '' || doctor.rating >= Number(minRating);
-      const matchesExperience = minExperience === '' || doctor.experience >= Number(minExperience);
-
-      return matchesGender && matchesPrice && matchesLocation && matchesRating && matchesExperience;
-    });
-    setFilteredDoctors(filtered);
-  }, [genderFilter, minPrice, maxPrice, locationFilter, minRating, minExperience, doctors]);
+  const visible = (doctors ?? [])
+    .filter(({ gender, doctor_information: info }) => {
+      const matches = (filter: string, value: string) =>
+        !filter || filter === value;
+      return (
+        matches(filters.specialty, info.specialty) &&
+        matches(filters.location, info.location) &&
+        matches(filters.gender, gender) &&
+        (!filters.maxPrice || info.price <= Number(filters.maxPrice)) &&
+        info.rating >= Number(filters.minRating) &&
+        info.experience >= Number(filters.minExperience)
+      );
+    })
+    .sort(SORTERS[filters.sort]);
 
   return (
-    <div className="doctor-list">
-      <div className="filter-bar">
-        <div className="filter-group">
-          <label htmlFor="gender-filter">Gender:</label>
-          <select id="gender-filter" value={genderFilter} onChange={handleGenderFilterChange}>
+    <section className="page">
+      <h1>Doctors</h1>
+      <div className="panel filters">
+        <label>
+          Specialty
+          <select name="specialty" value={filters.specialty} onChange={handleChange}>
+            <option value="">All</option>
+            {SPECIALTIES.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Area
+          <select name="location" value={filters.location} onChange={handleChange}>
+            <option value="">All</option>
+            {LOCATIONS.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Gender
+          <select name="gender" value={filters.gender} onChange={handleChange}>
             <option value="">All</option>
             <option value="male">Male</option>
             <option value="female">Female</option>
           </select>
-        </div>
-        <div className="filter-group">
-          <label htmlFor="location-filter">Location:</label>
-          <select id="location-filter" value={locationFilter} onChange={handleLocationFilterChange}>
-            <option value="">Select clinic location</option>
-            <option>Nasr City</option>
-            <option>Heliopolis</option>
-            <option>Maadi</option>
-            <option>Dokki</option>
-            <option>Mohandessin</option>
-            <option>New Cairo</option>
-            <option>Garden City</option>
-            <option>Zamalek</option>
-            <option>Shubra</option>
-            <option>6th of October</option>
-            <option>El Rehab</option>
-            <option>El Marg</option>
-            <option>Katameya</option>
-            <option>Badr City</option>
+        </label>
+        <label>
+          Max price (EGP)
+          <input type="number" name="maxPrice" min="0" value={filters.maxPrice} onChange={handleChange} />
+        </label>
+        <label>
+          Min rating
+          <input type="number" name="minRating" min="0" max="5" value={filters.minRating} onChange={handleChange} />
+        </label>
+        <label>
+          Min experience
+          <input type="number" name="minExperience" min="0" value={filters.minExperience} onChange={handleChange} />
+        </label>
+        <label>
+          Sort by
+          <select name="sort" value={filters.sort} onChange={handleChange}>
+            <option value="rating">Highest rating</option>
+            <option value="price">Lowest price</option>
+            <option value="experience">Most experience</option>
           </select>
-        </div>
-        <div className="filter-group">
-          <label htmlFor="min-price">Min Price:</label>
-          <input
-            type="number"
-            id="min-price"
-            placeholder="From"
-            value={minPrice}
-            onChange={handleMinPriceChange}
-            min="0"
-          />
-        </div>
-        <div className="filter-group">
-          <label htmlFor="max-price">Max Price:</label>
-          <input
-            type="number"
-            id="max-price"
-            placeholder="To"
-            value={maxPrice}
-            onChange={handleMaxPriceChange}
-            min="0"
-          />
-        </div>
-        <div className="filter-group">
-          <label htmlFor="min-rating">Min Rating:</label>
-          <input
-            type="number"
-            id="min-rating"
-            placeholder="Rating"
-            value={minRating}
-            onChange={handleMinRatingChange}
-            min="0"
-            max="5"
-          />
-        </div>
-        <div className="filter-group">
-          <label htmlFor="min-experience">Min Experience:</label>
-          <input
-            type="number"
-            id="min-experience"
-            placeholder="Years"
-            value={minExperience}
-            onChange={handleMinExperienceChange}
-            min="0"
-          />
-        </div>
-        <div className="filter-group">
-          <button id="sort-price" onClick={handleSortPrice}>Sort by Price</button>
-        </div>
+        </label>
+        <button type="button" className="button light" onClick={() => setFilters(NO_FILTERS)}>
+          Clear
+        </button>
       </div>
 
-      <div className="doctor-cards">
-        {filteredDoctors.map(doctor => (
+      <Notice kind="error" text={error} />
+      {!doctors && !error && <Loading />}
+      {doctors && visible.length === 0 && (
+        <Empty text="No doctors match these filters." />
+      )}
+      <div className="doctor-grid">
+        {visible.map((doctor) => (
           <DoctorCard key={doctor.id} doctor={doctor} />
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 
 const DoctorCard: React.FC<{ doctor: Doctor }> = ({ doctor }) => {
+  const info = doctor.doctor_information;
+  const name = `${doctor.first_name} ${doctor.last_name}`;
   return (
-    <div className="doctor-card">
-      <img src={doctor.image} alt={doctor.name} />
-      <h3>{doctor.name}</h3>
-      <p className="specialization">
-        <FontAwesomeIcon icon={faStethoscope} /> Specialization: {doctor.specialization}
+    <article className="panel doctor-card">
+      <div className="doctor-head">
+        <Avatar name={name} url={doctor.image_url} />
+        <div>
+          <h2>{name}</h2>
+          <p>
+            <FontAwesomeIcon icon={faStethoscope} /> {info.specialty}
+          </p>
+          <p className="rating">
+            <FontAwesomeIcon icon={faStar} />{" "}
+            {info.rating ? info.rating.toFixed(1) : "No reviews yet"}
+          </p>
+        </div>
+      </div>
+      <p>
+        <FontAwesomeIcon icon={faLocationDot} /> {info.location}
       </p>
-      <p className="rating">Rating: {doctor.rating} ★</p>
-      <p className="location">
-        <FontAwesomeIcon icon={faLocationDot} /> Location: {doctor.location}
+      <p>
+        <FontAwesomeIcon icon={faBriefcase} /> {info.experience} years of
+        experience
       </p>
-      <p className="experience">
-        <FontAwesomeIcon icon={faBriefcase} /> Experience : {doctor.experience} Years
-      </p>
-      <p className="price">
-        <FontAwesomeIcon icon={faDollarSign} /> Price: {doctor.price} EGP
-      </p>
-      <Link to={`/doctor/${doctor.id}`}>
-        <button className="book-button">Book Now</button>
-      </Link>
-    </div>
+      <div className="doctor-foot">
+        <strong>{info.price} EGP</strong>
+        <Link to={`/doctor/${doctor.id}`} className="button small">
+          Book
+        </Link>
+      </div>
+    </article>
   );
 };
 
-export default DoctorList;
+export default Doctors;
