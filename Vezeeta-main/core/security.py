@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
+import jwt
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, ValidationError
 
@@ -56,7 +56,7 @@ def create_access_token(user: UserModel) -> str:
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise CredentialsException()
 
 
