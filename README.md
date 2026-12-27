@@ -37,6 +37,17 @@ This is a student project inspired by Vezeeta. It is not connected to the real c
 | Frontend | React 18, TypeScript, Vite |
 | Tests and delivery | pytest, Docker Compose, GitHub Actions |
 
+## How it works
+
+```mermaid
+flowchart LR
+    B[Browser] --> W[React website]
+    W -->|JSON and JWT| R[FastAPI routes]
+    R --> S[Services<br/>booking, reviews, doctor approval]
+    S --> M[Beanie models]
+    M --> D[(MongoDB)]
+```
+
 ## Project structure
 
 ```
@@ -144,6 +155,10 @@ pytest
 - All doctors share the same working hours.
 - There is no online payment.
 - Login attempts are counted in memory, so the limit works for one server process.
+
+## License
+
+[MIT](LICENSE)
 
 ## Author
 
