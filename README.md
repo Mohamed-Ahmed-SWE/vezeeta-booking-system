@@ -8,7 +8,11 @@ This is a student project inspired by Vezeeta. It is not connected to the real c
 
 ## Demo video
 
-<!-- PUT THE VIDEO LINK HERE -->
+
+
+https://github.com/user-attachments/assets/272333df-240f-4fa4-81dc-f598ede3826c
+
+
 
 [Download the demo video](docs/vezeeta-demo.mp4) (85 seconds, with voice and captions)
 
