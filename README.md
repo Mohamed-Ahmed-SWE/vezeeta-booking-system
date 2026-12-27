@@ -16,6 +16,10 @@ https://github.com/user-attachments/assets/272333df-240f-4fa4-81dc-f598ede3826c
 
 [Download the demo video](docs/vezeeta-demo.mp4) (85 seconds, with voice and captions)
 
+## Team
+
+Mohamed Ahmed, Ali Elsebaey, Mostafa Behairy and Hassan Ahmed Fouad.
+
 ## Features
 
 **Patients**
